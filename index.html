@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MobileKart</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+
+<!-- Razorpay -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<style>
+body{margin:0;font-family:Arial;background:#f1f3f6}
+header{background:#2874f0;color:#fff;padding:10px;text-align:center}
+.page{display:none;padding:15px}
+input,textarea,button{width:100%;padding:10px;margin:6px 0}
+button{border:none;border-radius:4px}
+.primary{background:#fb641b;color:#fff}
+.green{background:green;color:#fff}
+.card{background:#fff;padding:10px;margin:8px 0;border-radius:6px}
+</style>
+</head>
+<body>
+
+<header><h2>MobileKart</h2></header>
+
+<!-- LOGIN -->
+<div class="page" id="login">
+<h3>OTP Login</h3>
+<input id="phone" placeholder="Mobile number">
+<div id="recaptcha"></div>
+<button class="primary" onclick="sendOTP()">Send OTP</button>
+<input id="otp" placeholder="Enter OTP">
+<button class="green" onclick="verifyOTP()">Verify & Login</button>
+</div>
+
+<!-- SHOP -->
+<div class="page" id="shop">
+<h3>Products</h3>
+<div id="products"></div>
+<button onclick="show('cart')">Go to Cart 🛒</button>
+<button onclick="show('orders')">My Orders</button>
+<button onclick="show('admin')">Admin Panel</button>
+</div>
+
+<!-- CART -->
+<div class="page" id="cart">
+<h3>Cart</h3>
+<div id="cartItems"></div>
+<h4 id="total"></h4>
+<button class="primary" onclick="show('address')">Checkout</button>
+</div>
+
+<!-- ADDRESS -->
+<div class="page" id="address">
+<h3>Delivery Address</h3>
+<textarea id="addr"></textarea>
+<button class="primary" onclick="payNow()">Pay via UPI</button>
+</div>
+
+<!-- ORDERS -->
+<div class="page" id="orders">
+<h3>My Orders</h3>
+<div id="orderList"></div>
+</div>
+
+<!-- ADMIN -->
+<div class="page" id="admin">
+<h3>Admin Panel</h3>
+<input id="pname" placeholder="Product Name">
+<input id="pprice" placeholder="Price">
+<input id="pimg" placeholder="Image URL">
+<button class="green" onclick="addProduct()">Add Product</button>
+</div>
+
+<script>
+/* 🔥 FIREBASE CONFIG (APNI DETAILS DALO) */
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+
+/* OTP */
+window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha',{size:'invisible'});
+
+function sendOTP(){
+let phone="+91"+document.getElementById("phone").value;
+auth.signInWithPhoneNumber(phone, window.recaptchaVerifier)
+.then(res=>{window.confirmationResult=res;alert("OTP Sent");});
+}
+function verifyOTP(){
+confirmationResult.confirm(document.getElementById("otp").value)
+.then(()=>{show("shop");loadProducts();});
+}
+
+/* DATA */
+let products=JSON.parse(localStorage.getItem("products")||"[]");
+let cart=[];
+let orders=JSON.parse(localStorage.getItem("orders")||"[]");
+
+function show(id){
+document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+document.getElementById(id).style.display="block";
+if(id=="orders") loadOrders();
+}
+show("login");
+
+/* PRODUCTS */
+function loadProducts(){
+let p=document.getElementById("products");
+p.innerHTML="";
+products.forEach((x,i)=>{
+p.innerHTML+=`
+<div class="card">
+<img src="${x.img}" width="100%">
+<h4>${x.name}</h4>
+<p>₹${x.price}</p>
+<button onclick="addCart(${i})">Add to Cart</button>
+</div>`;
+});
+}
+
+function addCart(i){cart.push(products[i]);alert("Added");}
+
+/* CART */
+function showCart(){
+let c=document.getElementById("cartItems");
+let t=0;c.innerHTML="";
+cart.forEach(x=>{c.innerHTML+=`<p>${x.name} - ₹${x.price}</p>`;t+=Number(x.price);});
+document.getElementById("total").innerText="Total ₹"+t;
+}
+
+/* PAYMENT (REAL UPI) */
+function payNow(){
+let total=cart.reduce((s,x)=>s+Number(x.price),0);
+var options={
+key:"YOUR_RAZORPAY_KEY",
+amount:total*100,
+currency:"INR",
+name:"MobileKart",
+handler:function(res){
+orders.push({items:cart,date:new Date().toLocaleString()});
+localStorage.setItem("orders",JSON.stringify(orders));
+cart=[];
+alert("Payment Success");
+show("orders");
+}
+};
+new Razorpay(options).open();
+}
+
+/* ORDERS */
+function loadOrders(){
+let o=document.getElementById("orderList");
+o.innerHTML="";
+orders.forEach(x=>{
+o.innerHTML+=`<div class="card">${x.date} | Items: ${x.items.length}</div>`;
+});
+}
+
+/* ADMIN */
+function addProduct(){
+products.push({
+name:pname.value,
+price:pprice.value,
+img:pimg.value
+});
+localStorage.setItem("products",JSON.stringify(products));
+alert("Product Added");
+}
+</script>
+
+</body>
+</html>
